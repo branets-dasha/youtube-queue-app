@@ -17,7 +17,7 @@ let ready = false; // true once the player's onReady has fired
 let currentVideoId = null; // id of the video currently loaded
 let currentSpeed = 1; // playback speed, re-applied on each new video
 let pending = null; // { videoId, startSeconds } requested before the player was ready
-let handlers = {}; // { onEnded(videoId), onReady(), onProgress(videoId, seconds), onError(videoId) }
+let handlers = {}; // { onEnded(videoId), onReady(), onProgress(videoId, seconds) }
 let progressTimer = null; // interval polling getCurrentTime() while playing
 // True only once the CURRENT load has reached PLAYING. getCurrentTime() answers
 // 0 in every error, unstarted, cued and loading state, so a capture outside this
@@ -38,12 +38,11 @@ function loadApiScript() {
  * Initialize the player ONCE. Loads the IFrame API (if needed) and creates a
  * YT.Player in the element with id `mountId` (sized 16:9 responsively by CSS).
  * @param {{ mountId:string, onEnded?:(videoId:string)=>void, onReady?:()=>void,
- *          onProgress?:(videoId:string, seconds:number)=>void,
- *          onError?:(videoId:string)=>void }} opts
+ *          onProgress?:(videoId:string, seconds:number)=>void }} opts
  */
-export function initPlayer({ mountId, onEnded, onReady, onProgress, onError }) {
+export function initPlayer({ mountId, onEnded, onReady, onProgress }) {
   if (player) return;
-  handlers = { onEnded, onReady, onProgress, onError };
+  handlers = { onEnded, onReady, onProgress };
   // The IFrame API invokes this global once it finishes loading. Chain any
   // previously-registered callback so we do not clobber it.
   const prev = window.onYouTubeIframeAPIReady;
@@ -128,9 +127,6 @@ function createPlayer(mountId) {
       },
       onError: () => {
         distrustPosition();
-        // Reported whatever the code: the codes say little reliable about cause
-        // (a missing id reports 150 in an embed, not 100).
-        if (currentVideoId && typeof handlers.onError === 'function') handlers.onError(currentVideoId);
       },
     },
   });
