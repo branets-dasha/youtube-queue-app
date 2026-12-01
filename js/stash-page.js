@@ -111,7 +111,6 @@ import {
   showSupersededError,
   showDbReadError,
   reportIfFatalDb,
-  showPlaybackError,
   describeAuthFailure,
   initCurtain,
   initQueueFocus,
@@ -1468,7 +1467,6 @@ function ensurePlayer() {
     onEnded: onPlayerEnded,
     onReady: () => updateSpeedButtons(),
     onProgress: onPlayerProgress,
-    onError: showPlaybackError,
   });
   updateSpeedButtons();
 }
