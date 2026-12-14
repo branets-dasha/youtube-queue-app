@@ -97,7 +97,7 @@ The app is deliberately quota-frugal. It uses the following methods:
     - `yqa_channels` — channel id → `{ title, avatarUrl }` map for avatars.
     - `yqa_channel_prefs` — channel id → `{ ignored?, speed? }` from the Channels page (absent when nothing is set).
     - `yqa_playback_speed` — the current player speed.
-    - `yqa_default_speed` — the "Default speed" setting (absent when off).
+    - `yqa_default_speed` / `yqa_stash_default_speed` — the "Default speed" setting of the queue and of the stash (absent when off).
     - `yqa_hide_marked` — the "Hide skipped" toggle.
 - **Persisted in IndexedDB:** your video records in database `yqa`, keyed by `videoId`, in two object stores — `videos` and `stash`. IndexedDB is required — if it can't be opened the app stops with an error.
 - The **like** state is stored **locally** and is never fetched back from YouTube, so a like/unlike you make directly on YouTube will **not** be reflected here.

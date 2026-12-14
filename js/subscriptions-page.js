@@ -8,6 +8,7 @@ import {
   STATE_SKIPPED,
   QUEUE_DISPLAY_LIMIT,
   DEFAULT_PLAYBACK_SPEED,
+  LS_SUBS_DEFAULT_SPEED,
   INCREMENTAL_REFRESH_BUFFER_MS,
   TAB_LOCK,
 } from './config.js';
@@ -243,9 +244,9 @@ async function init() {
   state.speed = [1, 1.5, 2].includes(storedSpeed) ? storedSpeed : DEFAULT_PLAYBACK_SPEED;
   playerSetSpeed(state.speed);
 
-  // Restore the persisted DEFAULT-speed setting (validated; unset unless 1/1.5/2)
+  // Restore this page's DEFAULT-speed setting (validated; unset unless 1/1.5/2)
   // and reflect the toolbar button label.
-  const storedDefault = getDefaultSpeed();
+  const storedDefault = getDefaultSpeed(LS_SUBS_DEFAULT_SPEED);
   state.defaultSpeed = [1, 1.5, 2].includes(storedDefault) ? storedDefault : null;
   updateDefaultSpeedButton();
 
@@ -1996,7 +1997,7 @@ function onCycleDefaultSpeed() {
   const i = cycle.indexOf(state.defaultSpeed);
   const next = cycle[(Math.max(0, i) + 1) % cycle.length];
   state.defaultSpeed = next;
-  setDefaultSpeed(next); // null removes the key
+  setDefaultSpeed(LS_SUBS_DEFAULT_SPEED, next); // null removes the key
   updateDefaultSpeedButton();
 }
 

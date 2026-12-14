@@ -23,6 +23,7 @@ import {
   STATE_SKIPPED,
   QUEUE_DISPLAY_LIMIT,
   DEFAULT_PLAYBACK_SPEED,
+  LS_STASH_DEFAULT_SPEED,
   STASH_TAB_LOCK,
   STASH_SYNC_COALESCE_MS,
   STASH_PLAYLIST_CONFIRM_OVER,
@@ -260,7 +261,7 @@ async function init() {
 
 /**
  * The rest of startup, once a Client ID exists: load the stash, restore the
- * shared player settings, sweep everything marked Remove, then reveal the app.
+ * player settings, sweep everything marked Remove, then reveal the app.
  * Re-entrant — "Change Client ID" routes back through here, and the one-time
  * load is guarded by state.booted so it never runs twice.
  */
@@ -284,12 +285,12 @@ async function bootApp() {
       return;
     }
 
-    // Restore the persisted playback speed and DEFAULT-speed setting. Both keys
-    // are SHARED with the subscriptions page — one global player setting.
+    // Restore the persisted playback speed, SHARED with the subscriptions page,
+    // and this page's own DEFAULT-speed setting.
     const storedSpeed = getPlaybackSpeed();
     state.speed = [1, 1.5, 2].includes(storedSpeed) ? storedSpeed : DEFAULT_PLAYBACK_SPEED;
     playerSetSpeed(state.speed);
-    const storedDefault = getDefaultSpeed();
+    const storedDefault = getDefaultSpeed(LS_STASH_DEFAULT_SPEED);
     state.defaultSpeed = [1, 1.5, 2].includes(storedDefault) ? storedDefault : null;
     updateDefaultSpeedButton();
 
@@ -1941,7 +1942,7 @@ function onShowAll() {
 
 /**
  * Cycle the DEFAULT-speed setting: unset -> 1× -> 1.5× -> 2× -> unset. Persisted
- * under the SAME key the subscriptions page uses — one global setting. Does not
+ * under this page's own key, independent of the subscriptions page's. Does not
  * touch the current playback speed, only the fallback for future plays of videos
  * with no per-video preferred speed (via effectiveSpeed).
  */
@@ -1950,7 +1951,7 @@ function onCycleDefaultSpeed() {
   const i = cycle.indexOf(state.defaultSpeed);
   const next = cycle[(Math.max(0, i) + 1) % cycle.length];
   state.defaultSpeed = next;
-  setDefaultSpeed(next); // null removes the key
+  setDefaultSpeed(LS_STASH_DEFAULT_SPEED, next); // null removes the key
   updateDefaultSpeedButton();
 }
 
