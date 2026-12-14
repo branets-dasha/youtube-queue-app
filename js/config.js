@@ -36,9 +36,12 @@ export const LS_CHANNEL_PREFS = 'yqa_channel_prefs';
 export const LS_PLAYBACK_SPEED = 'yqa_playback_speed';
 export const DEFAULT_PLAYBACK_SPEED = 1;
 // Persisted DEFAULT-speed setting for newly played videos (one of 1 / 1.5 / 2, or
-// absent/null = unset). Distinct from LS_PLAYBACK_SPEED (the live/current speed):
-// this is the fallback applied to a video that has no per-video preferredSpeed.
-export const LS_DEFAULT_SPEED = 'yqa_default_speed';
+// absent = unset), ONE PER PLAYER PAGE so each queue sets its own. Distinct from
+// LS_PLAYBACK_SPEED (the live/current speed, shared by both): this is the
+// fallback applied to a video that has no per-video preferredSpeed. The
+// subscriptions key keeps its original string: renaming it drops stored values.
+export const LS_SUBS_DEFAULT_SPEED = 'yqa_default_speed';
+export const LS_STASH_DEFAULT_SPEED = 'yqa_stash_default_speed';
 // Persisted "hide handled (skipped) videos" view toggle. Default off.
 export const LS_HIDE_MARKED = 'yqa_hide_marked';
 

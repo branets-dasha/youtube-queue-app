@@ -38,7 +38,6 @@ import {
   LS_CHANNELS,
   LS_CHANNEL_PREFS,
   LS_PLAYBACK_SPEED,
-  LS_DEFAULT_SPEED,
   LS_HIDE_MARKED,
   IDB_NAME,
   IDB_VERSION,
@@ -154,22 +153,23 @@ export function setPlaybackSpeed(speed) {
   }
 }
 
-// The persisted DEFAULT-speed setting (yqa_default_speed). Returns a Number, or
-// null when unset/unreadable (caller validates against the 1/1.5/2 presets).
+// The persisted DEFAULT-speed setting, under the calling page's own key
+// (LS_SUBS_DEFAULT_SPEED / LS_STASH_DEFAULT_SPEED). Returns a Number, or null
+// when unset/unreadable (caller validates against the 1/1.5/2 presets).
 
-export function getDefaultSpeed() {
+export function getDefaultSpeed(key) {
   try {
-    const raw = localStorage.getItem(LS_DEFAULT_SPEED);
+    const raw = localStorage.getItem(key);
     return raw == null ? null : Number(raw);
   } catch {
     return null;
   }
 }
 
-export function setDefaultSpeed(speed) {
+export function setDefaultSpeed(key, speed) {
   try {
-    if (speed == null) localStorage.removeItem(LS_DEFAULT_SPEED);
-    else localStorage.setItem(LS_DEFAULT_SPEED, String(speed));
+    if (speed == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(speed));
   } catch {
     /* ignore */
   }
