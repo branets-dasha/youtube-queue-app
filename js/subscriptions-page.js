@@ -117,6 +117,8 @@ import {
   focusByGesture,
   bindIframeFocusGuard,
   setFatalHaltHandler,
+  focusIsUnringed,
+  swallowSpaceRelease,
 } from './page-chrome.js';
 
 // ---------------------------------------------------------------------------
@@ -2284,21 +2286,24 @@ function onGlobalKeydown(e) {
     // EXACTLY instead of going through focusedCardIndex. Enter already activates
     // a focused button or link natively, so acting on the card that CONTAINS
     // that button would fire twice over. The inconsistency with x/t/1-5-2 is the
-    // point; do not tidy it away. (Space, below, is guarded the same way — by
-    // tag — for the same reason.)
+    // point; do not tidy it away. (Space, below, also yields to a focused
+    // control for the same reason — but only to one the user can see.)
     if (rows[idx] === active) {
       e.preventDefault();
       playVideo(active.dataset.videoId);
     }
   } else if (key === ' ') {
-    // Space must NEVER scroll the page — but yield to a focused interactive
-    // control (a11y). If not on such a control, always block the scroll, and
-    // toggle play/pause only when something is playing.
+    // Space must NEVER scroll the page — but yield to a focused field, and to a
+    // focused button or link (a11y) unless it holds focus UNRINGED: like x/t/
+    // 1-5-2, an invisible focus names no target, so a clicked button is not
+    // pressed again. Otherwise block it, and toggle play/pause only when
+    // something is playing.
     const t = active && active.tagName;
-    const interactive =
-      t === 'BUTTON' || t === 'A' || t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA';
-    if (!interactive) {
+    const field = t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA';
+    const control = (t === 'BUTTON' || t === 'A') && !focusIsUnringed();
+    if (!field && !control) {
       e.preventDefault();
+      swallowSpaceRelease();
       if (state.playing) togglePlay();
     }
   } else if (key === 'arrowleft') {

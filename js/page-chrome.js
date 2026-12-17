@@ -507,6 +507,38 @@ function markPointerFocus(el) {
   if (el && el.classList) el.classList.add('is-pointer-focused');
 }
 
+/**
+ * Whether focus sits where it landed WITHOUT a ring. Asked of the element focus
+ * is on now, since the mark may linger on one focus has left. A control focused
+ * invisibly names no target, so a key that would otherwise defer to it — Space
+ * — acts as if no control held focus.
+ * @returns {boolean}
+ */
+export function focusIsUnringed() {
+  return pointerFocused !== null && pointerFocused === document.activeElement;
+}
+
+// A button presses on Space's keyUP. Chromium skips that once the keydown was
+// prevented; Firefox has not always, so a press the table swallowed swallows
+// its release too. Every Space keydown starts unclaimed (capture runs ahead of
+// the table), so a release that never arrived cannot eat a later, native press.
+let spaceClaimed = false;
+let spaceReleaseBound = false;
+
+export function swallowSpaceRelease() {
+  spaceClaimed = true;
+  if (spaceReleaseBound) return;
+  spaceReleaseBound = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === ' ') spaceClaimed = false;
+  }, true);
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== ' ' || !spaceClaimed) return;
+    spaceClaimed = false;
+    e.preventDefault();
+  }, true);
+}
+
 // The ring a focusByGesture call in flight has STATED, for the length of that
 // call; null between calls, when the gesture decides. The focusin below reads it
 // so a landing told to be invisible is marked as a pointer one and vice versa —
