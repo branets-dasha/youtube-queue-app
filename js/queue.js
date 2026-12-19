@@ -16,6 +16,7 @@
 //     publishedAt:  string,   // ISO 8601 timestamp — when it went PUBLIC
 //     thumbnailUrl: string,
 //     durationSeconds: number, // optional; video length, backfilled via videos.list
+//     aspectRatio:  number | null, // optional; width / height, backfilled (null: YouTube doesn't know)
 //     embeddable:   boolean,   // optional; can be played in the on-page player
 //     positionSeconds: number, // optional; last watch position, for resume
 //     liked:        boolean,   // optional; locally-tracked YouTube like state
@@ -32,6 +33,7 @@
 import {
   STATE_NEW,
   SHORTS_MAX_SECONDS,
+  SHORTS_UNKNOWN_SHAPE_MAX_SECONDS,
   RESUME_MIN_SECONDS,
   RESUME_END_MARGIN_SECONDS,
 } from './config.js';
@@ -124,7 +126,9 @@ export function sortTimeLabel(rec, nowMs) {
  * every refresh — a premiere can be rescheduled and its actual start exists only
  * once it airs, while the playlist fetch stops re-seeing it once its publishedAt
  * falls below the bound. `liveBroadcastContent` doubles as the "live details
- * fetched" marker, videos.list always returning it. Pure.
+ * fetched" marker, videos.list always returning it. An `aspectRatio` of null is
+ * an ANSWER (YouTube does not know the shape), not a missing field: counting it
+ * as missing would re-request that video on every refresh for good. Pure.
  * @param {object} rec
  * @returns {boolean}
  */
@@ -133,6 +137,7 @@ export function needsDetails(rec) {
     typeof rec.durationSeconds !== 'number' ||
     typeof rec.embeddable !== 'boolean' ||
     typeof rec.description !== 'string' ||
+    rec.aspectRatio === undefined ||
     rec.liveBroadcastContent !== 'none'
   );
 }
@@ -521,7 +526,7 @@ export function incrementalSince(records, floor, bufferMs) {
 }
 
 // ---------------------------------------------------------------------------
-// Duration helpers (video length badge + Shorts heuristic)
+// Duration + shape helpers (video length and Shorts badges)
 // ---------------------------------------------------------------------------
 
 /**
@@ -559,18 +564,35 @@ export function formatDuration(seconds) {
 }
 
 /**
- * Heuristic: treat a video as a YouTube Short when it has a known, positive
- * duration no longer than SHORTS_MAX_SECONDS. There is no client-visible isShort
- * flag, so this is only an approximation. Pure.
- * @param {number} durationSeconds
+ * A video's width / height from videos.list's player.embedWidth / embedHeight,
+ * which arrive as STRINGS. Null when either is missing or not a positive number:
+ * YouTube omits both for a video whose shape it does not know. Pure.
+ * @param {string|number|undefined} width
+ * @param {string|number|undefined} height
+ * @returns {number|null}
+ */
+export function parseAspectRatio(width, height) {
+  const w = Number(width);
+  const h = Number(height);
+  return w > 0 && h > 0 ? w / h : null;
+}
+
+/**
+ * Whether a video is a YouTube Short, by YouTube's own definition: vertical or
+ * square, and no longer than SHORTS_MAX_SECONDS. With no known shape — the API
+ * can omit it, and a stash record is never re-fetched to learn it — length alone
+ * decides, at the tighter SHORTS_UNKNOWN_SHAPE_MAX_SECONDS. An unknown duration
+ * is never short. Pure.
+ * @param {{durationSeconds?:number, aspectRatio?:(number|null)}} rec
  * @returns {boolean}
  */
-export function isShort(durationSeconds) {
-  return (
-    typeof durationSeconds === 'number' &&
-    durationSeconds > 0 &&
-    durationSeconds <= SHORTS_MAX_SECONDS
-  );
+export function isShort(rec) {
+  const { durationSeconds, aspectRatio } = rec;
+  if (typeof durationSeconds !== 'number' || !(durationSeconds > 0)) return false;
+  if (typeof aspectRatio !== 'number') {
+    return durationSeconds <= SHORTS_UNKNOWN_SHAPE_MAX_SECONDS;
+  }
+  return aspectRatio <= 1 && durationSeconds <= SHORTS_MAX_SECONDS;
 }
 
 /**

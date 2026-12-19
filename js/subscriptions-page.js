@@ -863,7 +863,7 @@ async function runRefresh(bound, { mirror }) {
     // describes a real subscriptions fetch.
     pruneStaleChannels(subs);
 
-    // Duration, embeddability and premiere/stream times are not in
+    // Duration, shape, embeddability and premiere/stream times are not in
     // playlistItems: batch videos.list (<=50 ids/call, 1 unit each; extra parts
     // are 0 extra quota) for the surviving visible videos that need them (see
     // backfillDetails). Then THE render — the
@@ -1004,6 +1004,7 @@ async function backfillDetails() {
       if (typeof d.durationSeconds === 'number') r.durationSeconds = d.durationSeconds;
       if (typeof d.embeddable === 'boolean') r.embeddable = d.embeddable;
       if (typeof d.description === 'string') r.description = d.description;
+      r.aspectRatio = d.aspectRatio; // null included: it marks the shape as asked for
       r.liveBroadcastContent = d.liveBroadcastContent;
       // Set or cleared outright: the API is the authority on both times.
       for (const f of ['scheduledStartTime', 'actualStartTime']) {
