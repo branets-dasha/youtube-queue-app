@@ -69,7 +69,7 @@ async () => {
     channelTitle: 'Test Channel',
     publishedAt: new Date(Date.UTC(2026, 0, 1) + i * 3600_000).toISOString(),
     thumbnailUrl: 'https://i.ytimg.com/vi/x/mqdefault.jpg',
-    durationSeconds: 300,          // >90s, so no SHORTS badge
+    durationSeconds: 300,          // >180s, so no SHORTS badge
     embeddable: true,
     description: `Seeded description ${i}.`,
     state: 'new',

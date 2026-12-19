@@ -140,9 +140,13 @@ export const FRESH_TOKEN_MS = 5 * 60 * 1000;
 // out of order isn't missed. Tunable. Default: 6 hours.
 export const INCREMENTAL_REFRESH_BUFFER_MS = 6 * 60 * 60 * 1000;
 
-// A video whose length is at most this many seconds is treated as a "Short".
-// Heuristic only — the API exposes no isShort flag.
-export const SHORTS_MAX_SECONDS = 90;
+// YouTube's own definition of a Short: vertical or square, and at most this many
+// seconds long. Derived (queue.js isShort) — the API exposes no isShort flag.
+export const SHORTS_MAX_SECONDS = 3 * 60;
+
+// The length limit when a video's shape is UNKNOWN. Tighter, because length is
+// then the only evidence and plenty of landscape videos run under 3 minutes.
+export const SHORTS_UNKNOWN_SHAPE_MAX_SECONDS = 90;
 
 // Resume thresholds for a stored watch position: a position must be more than
 // this many seconds in to be worth resuming at all, and — when the duration is

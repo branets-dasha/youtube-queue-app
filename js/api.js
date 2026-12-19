@@ -11,7 +11,7 @@
 
 import { API_BASE, PAGE_SIZE, COMMENT_PAGE_SIZE, REPLY_PAGE_SIZE } from './config.js';
 import { ensureToken, getToken, requestToken, tokenIsFresh } from './auth.js';
-import { uploadsPlaylistId, compareIso, parseIsoDuration } from './queue.js';
+import { uploadsPlaylistId, compareIso, parseAspectRatio, parseIsoDuration } from './queue.js';
 
 /**
  * Error thrown for API-level failures, carrying a machine-usable `kind`:
@@ -341,17 +341,19 @@ function channelAvatar(thumbnails) {
 
 /**
  * Batch-fetch video details via
- * videos.list?part=contentDetails,status,snippet,liveStreamingDetails, UP TO 50
- * ids per call (1 quota unit each — extra parts cost 0 extra quota, so the
- * description and the premiere/stream times ride along free in this call).
- * Returns a Map videoId -> { liveBroadcastContent, scheduledStartTime,
- * actualStartTime, durationSeconds, embeddable, description, title, channelId,
- * channelTitle, publishedAt, thumbnailUrl }. IDs the API omits
- * (deleted/private) are simply absent from the map; fields it omits are undefined.
+ * videos.list?part=contentDetails,status,snippet,liveStreamingDetails,player, UP
+ * TO 50 ids per call (1 quota unit each — extra parts cost 0 extra quota, so the
+ * description, the premiere/stream times and the shape ride along free in this
+ * call). Returns a Map videoId -> { liveBroadcastContent, scheduledStartTime,
+ * actualStartTime, durationSeconds, aspectRatio, embeddable, description, title,
+ * channelId, channelTitle, publishedAt, thumbnailUrl }. IDs the API omits
+ * (deleted/private) are simply absent from the map; fields it omits are undefined
+ * — except aspectRatio, null then, so a stored record can tell "asked, unknown"
+ * from "never asked" (see needsDetails).
  * Widening is backward compatible — callers reading only the first three fields
  * never see the rest.
  * @param {Array<string>} videoIds
- * @returns {Promise<Map<string, {liveBroadcastContent:string, scheduledStartTime:(string|undefined), actualStartTime:(string|undefined), durationSeconds:(number|undefined), embeddable:(boolean|undefined), description:string, title:string, channelId:string, channelTitle:string, publishedAt:string, thumbnailUrl:string}>>}
+ * @returns {Promise<Map<string, {liveBroadcastContent:string, scheduledStartTime:(string|undefined), actualStartTime:(string|undefined), durationSeconds:(number|undefined), aspectRatio:(number|null), embeddable:(boolean|undefined), description:string, title:string, channelId:string, channelTitle:string, publishedAt:string, thumbnailUrl:string}>>}
  */
 export async function getVideoDetails(videoIds) {
   const out = new Map();
@@ -359,7 +361,10 @@ export async function getVideoDetails(videoIds) {
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
     const data = await apiGet('videos', {
-      part: 'contentDetails,status,snippet,liveStreamingDetails',
+      part: 'contentDetails,status,snippet,liveStreamingDetails,player',
+      // part=player carries the embed size ONLY when a max dimension is given.
+      // Just the ratio is used, so the value itself is arbitrary.
+      maxHeight: 720,
       id: batch.join(','),
     });
     for (const item of data.items || []) {
@@ -369,11 +374,13 @@ export async function getVideoDetails(videoIds) {
       const snip = item.snippet || {};
       // Present only on premieres and live streams; absent means an ordinary upload.
       const live = item.liveStreamingDetails || {};
+      const player = item.player || {};
       out.set(item.id, {
         liveBroadcastContent: snip.liveBroadcastContent || 'none',
         scheduledStartTime: live.scheduledStartTime || undefined,
         actualStartTime: live.actualStartTime || undefined,
         durationSeconds: cd.duration ? parseIsoDuration(cd.duration) : undefined,
+        aspectRatio: parseAspectRatio(player.embedWidth, player.embedHeight),
         embeddable: typeof st.embeddable === 'boolean' ? st.embeddable : undefined,
         description: snip.description || '',
         // Identity fields at ZERO extra quota: part=snippet was ALWAYS requested
@@ -406,7 +413,7 @@ export async function getVideoDetails(videoIds) {
  * getChannelVideosSince leaves `state` to the queue upsert.
  *
  * @param {Array<string>} videoIds
- * @returns {Promise<Array<{videoId:string, title:string, channelId:string, channelTitle:string, publishedAt:string, thumbnailUrl:string, durationSeconds:(number|undefined), embeddable:(boolean|undefined), description:string, liveBroadcastContent:string, scheduledStartTime?:string, actualStartTime?:string}>>} records in the order given
+ * @returns {Promise<Array<{videoId:string, title:string, channelId:string, channelTitle:string, publishedAt:string, thumbnailUrl:string, durationSeconds:(number|undefined), aspectRatio:(number|null), embeddable:(boolean|undefined), description:string, liveBroadcastContent:string, scheduledStartTime?:string, actualStartTime?:string}>>} records in the order given
  */
 export async function getVideosByIds(videoIds) {
   const ids = Array.from(new Set((videoIds || []).filter(Boolean)));
@@ -427,6 +434,7 @@ export async function getVideosByIds(videoIds) {
       publishedAt: d.publishedAt,
       thumbnailUrl: d.thumbnailUrl,
       durationSeconds: d.durationSeconds,
+      aspectRatio: d.aspectRatio,
       embeddable: d.embeddable,
       description: d.description,
       liveBroadcastContent: d.liveBroadcastContent,

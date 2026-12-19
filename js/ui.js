@@ -1073,7 +1073,7 @@ export function buildQueueRow(rec, handlers, resolveChannel, skipLabel = 'Skip')
   if (primarySrc) thumb.src = primarySrc; // img.src only
 
   // Absolute-positioned thumbnail overlays — no layout impact, so card height is
-  // unchanged: video length bottom-right, a SHORTS tag for likely Shorts, and
+  // unchanged: video length bottom-right, a SHORTS tag for Shorts, and
   // an UPCOMING / LIVE tag for premieres and streams.
   const overlays = [];
   const durSecs = rec.durationSeconds;
@@ -1082,7 +1082,7 @@ export function buildQueueRow(rec, handlers, resolveChannel, skipLabel = 'Skip')
       el('span', { class: 'row__duration', 'aria-hidden': 'true', text: formatDuration(durSecs) })
     );
   }
-  if (isShort(durSecs)) {
+  if (isShort(rec)) {
     overlays.push(el('span', { class: 'row__shorts', 'aria-hidden': 'true', text: 'SHORTS' }));
   }
   // Premieres and live streams: UPCOMING until it airs (the date says when),

@@ -20,6 +20,7 @@ import {
   parseIsoDuration,
   formatDuration,
   isShort,
+  parseAspectRatio,
   resumeStart,
   effectiveSpeed,
   incrementalSince,
@@ -55,7 +56,7 @@ import {
   repliesComplete,
   nestReplies,
 } from './queue.js';
-import { SHORTS_MAX_SECONDS } from './config.js';
+import { SHORTS_MAX_SECONDS, SHORTS_UNKNOWN_SHAPE_MAX_SECONDS } from './config.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -429,13 +430,50 @@ test('formatDuration formats M:SS and H:MM:SS', () => {
   assert.equal(formatDuration(0), '0:00');
 });
 
-test('isShort: positive and <= SHORTS_MAX_SECONDS is short; above / 0 / unknown are not', () => {
-  assert.equal(isShort(SHORTS_MAX_SECONDS), true); // boundary: threshold itself is short
-  assert.equal(isShort(1), true);
-  assert.equal(isShort(SHORTS_MAX_SECONDS + 1), false); // just over -> not short
-  assert.equal(isShort(0), false); // zero/unknown length
-  assert.equal(isShort(undefined), false);
-  assert.equal(isShort(-5), false);
+test('parseAspectRatio: the API sends strings; a missing or non-positive side is null', () => {
+  assert.equal(parseAspectRatio('405', '720'), 405 / 720);
+  assert.equal(parseAspectRatio('960', '720'), 960 / 720);
+  assert.equal(parseAspectRatio(720, 720), 1);
+  assert.equal(parseAspectRatio(undefined, undefined), null);
+  assert.equal(parseAspectRatio('405', undefined), null);
+  assert.equal(parseAspectRatio(undefined, '720'), null);
+  assert.equal(parseAspectRatio('0', '720'), null);
+  assert.equal(parseAspectRatio('405', '0'), null); // never Infinity
+  assert.equal(parseAspectRatio('-405', '-720'), null);
+  assert.equal(parseAspectRatio('wide', '720'), null);
+});
+
+const PORTRAIT = 405 / 720;
+const LANDSCAPE = 1280 / 720;
+
+test('isShort with a known shape: vertical or square, up to SHORTS_MAX_SECONDS', () => {
+  assert.equal(SHORTS_MAX_SECONDS, 180);
+  const short = (durationSeconds, aspectRatio) => isShort({ durationSeconds, aspectRatio });
+  assert.equal(short(30, PORTRAIT), true);
+  assert.equal(short(30, 1), true); // square counts
+  assert.equal(short(30, 1.01), false); // just wider than square
+  assert.equal(short(30, LANDSCAPE), false); // brief, but not a Short
+  assert.equal(short(180, PORTRAIT), true); // boundary: the limit itself is short
+  assert.equal(short(181, PORTRAIT), false);
+  assert.equal(short(180, 1), true);
+  assert.equal(short(181, 1), false);
+});
+
+test('isShort with an unknown shape falls back to the tighter length-only limit', () => {
+  assert.equal(SHORTS_UNKNOWN_SHAPE_MAX_SECONDS, 90);
+  for (const aspectRatio of [undefined, null]) {
+    assert.equal(isShort({ durationSeconds: 90, aspectRatio }), true);
+    assert.equal(isShort({ durationSeconds: 91, aspectRatio }), false);
+  }
+  assert.equal(isShort({ durationSeconds: 90 }), true); // no key at all: an older record
+});
+
+test('isShort: an unknown or non-positive duration is never short, whatever the shape', () => {
+  for (const aspectRatio of [PORTRAIT, 1, null, undefined]) {
+    for (const durationSeconds of [undefined, null, 0, -5, NaN]) {
+      assert.equal(isShort({ durationSeconds, aspectRatio }), false);
+    }
+  }
 });
 
 // --- nextPlayable: auto-advance selection (skips handled 'skipped' / non-embeddable) ---
@@ -2385,12 +2423,20 @@ test('firstPlayable / nextPlayable skip an unaired video, and only when given th
 });
 
 test('needsDetails: a missing field, no live marker yet, or still upcoming/live', () => {
-  const done = { durationSeconds: 60, embeddable: true, description: '', liveBroadcastContent: 'none' };
+  const done = {
+    durationSeconds: 60,
+    aspectRatio: 16 / 9,
+    embeddable: true,
+    description: '',
+    liveBroadcastContent: 'none',
+  };
   assert.equal(needsDetails(done), false);
   assert.equal(needsDetails({ ...done, liveBroadcastContent: undefined }), true); // pre-existing record
   assert.equal(needsDetails({ ...done, liveBroadcastContent: 'upcoming' }), true);
   assert.equal(needsDetails({ ...done, liveBroadcastContent: 'live' }), true);
   assert.equal(needsDetails({ ...done, durationSeconds: undefined }), true);
+  assert.equal(needsDetails({ ...done, aspectRatio: undefined }), true); // never asked
+  assert.equal(needsDetails({ ...done, aspectRatio: null }), false); // asked, unknown: not again
 });
 
 test('unseenById: drops items already shown and repeats within the page, keeps page order', () => {
